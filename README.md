@@ -1,3 +1,21 @@
+# ZeroTag-I2C — Grove port in development
+
+Fork of [sukoshi1507/zerotag](https://github.com/sukoshi1507/zerotag), based on the current Rust implementation.
+
+**Status: preparation only. The Grove I²C transport is not implemented yet.**
+The application currently still expects the SPI-based Cap CC1101 NFC hardware.
+There is no tested Grove-compatible release or package from this fork yet.
+
+The intended target is the M5Stack CardputerZero with the ST25R3916 Unit NFC
+connected to Grove I²C1 (`/dev/i2c-1`, address `0x50`). The port will first validate
+chip access and NTAG215 emulation timing on hardware, then integrate the UI.
+Grove must be isolated from the shared I²C bus before its 5 V supply is disabled.
+
+Upstream documentation follows; its hardware validation claims apply to the
+original SPI Cap, not to this planned Grove port.
+
+---
+
 # ZeroTag
 
 An amiibo library and emulator for the [M5Stack CardputerZero](https://docs.m5stack.com/) with the
