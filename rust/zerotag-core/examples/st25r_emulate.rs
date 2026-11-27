@@ -80,6 +80,7 @@ fn main() {
     printer.join().ok();
     if let Err(e) = result {
         eprintln!("emulation failed: {e}");
+        drop(chip);
         std::process::exit(4);
     }
     let changed = image != original;

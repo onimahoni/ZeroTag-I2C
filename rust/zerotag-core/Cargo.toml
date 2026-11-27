@@ -6,6 +6,7 @@ license.workspace = true
 description = "ZeroTag core: amiibo image crypto, catalogue and NFC driver (Rust port)"
 
 [dependencies]
+libc = "0.2"
 aes = "0.8"
 ctr = "0.9"
 hmac = "0.12"

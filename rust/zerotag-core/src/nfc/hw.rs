@@ -11,6 +11,8 @@ use std::time::Duration;
 
 #[derive(Debug, Clone)]
 pub struct CapConfig {
+    pub grove_i2c: bool,
+    pub i2c_device: String,
     pub spi_device: String,
     pub gpio_chip: String,
     pub power_gpio: u32,
@@ -21,6 +23,8 @@ pub struct CapConfig {
 impl Default for CapConfig {
     fn default() -> Self {
         Self {
+            grove_i2c: std::env::var("ZEROTAG_TRANSPORT").as_deref() == Ok("i2c"),
+            i2c_device: "/dev/i2c-1".into(),
             spi_device: "/dev/spidev0.2".into(),
             gpio_chip: "/dev/gpiochip0".into(),
             power_gpio: 26,
@@ -88,10 +92,37 @@ impl Drop for Power {
     }
 }
 
-/// Powers the Cap, opens the SPI device and checks the IC identity register.
-pub fn open_cap(cfg: &CapConfig) -> Result<Chip<SpiBus>, Error> {
+pub enum NfcBus {
+    Spi(SpiBus),
+    I2c(super::i2c::I2cBus),
+}
+
+impl Bus for NfcBus {
+    fn transfer(&mut self, tx: &[u8], rx: &mut [u8]) -> io::Result<()> {
+        match self {
+            Self::Spi(bus) => bus.transfer(tx, rx),
+            Self::I2c(bus) => bus.transfer(tx, rx),
+        }
+    }
+
+    fn io_configuration2(&self) -> u8 {
+        match self {
+            Self::Spi(bus) => bus.io_configuration2(),
+            Self::I2c(bus) => bus.io_configuration2(),
+        }
+    }
+}
+
+/// Powers the selected NFC module and checks its IC identity.
+pub fn open_cap(cfg: &CapConfig) -> Result<Chip<NfcBus>, Error> {
+    if cfg.grove_i2c {
+        // Acquire the advisory device lock before changing shared Grove routing.
+        let bus = super::i2c::I2cBus::open(&cfg.i2c_device)?;
+        let power = super::i2c::GrovePower::on()?;
+        return Chip::open(NfcBus::I2c(bus), Some(Box::new(power)));
+    }
     let power = Power::on(cfg)?;
     let bus = SpiBus::open(&cfg.spi_device, cfg.spi_speed_hz)
         .map_err(|e| Error(format!("cannot open {}: {e} (is the spi0-spidev2-gpio22 overlay loaded?)", cfg.spi_device)))?;
-    Chip::open(bus, Some(Box::new(power)))
+    Chip::open(NfcBus::Spi(bus), Some(Box::new(power)))
 }

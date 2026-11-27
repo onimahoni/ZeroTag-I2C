@@ -816,7 +816,9 @@ name = "zerotag-app"
 version = "1.0.0"
 dependencies = [
  "chrono",
+ "libc",
  "tempfile",
+ "zeroize",
  "zerotag-core",
  "zerotag-ui",
 ]
@@ -831,6 +833,7 @@ dependencies = [
  "getrandom 0.2.17",
  "gpiocdev",
  "hmac",
+ "libc",
  "os_pipe",
  "png",
  "serde_json",

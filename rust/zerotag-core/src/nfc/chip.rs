@@ -22,13 +22,17 @@ impl std::error::Error for Error {}
 
 impl From<io::Error> for Error {
     fn from(e: io::Error) -> Self {
-        Error(format!("SPI transfer failed: {e}"))
+        Error(format!("NFC transfer failed: {e}"))
     }
 }
 
 /// Full-duplex SPI transfer: `rx` has the same length as `tx`.
 pub trait Bus {
     fn transfer(&mut self, tx: &[u8], rx: &mut [u8]) -> io::Result<()>;
+
+    fn io_configuration2(&self) -> u8 {
+        MISO_PD1 | MISO_PD2 | IO_DRV_LVL | SUP_3V
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -47,10 +51,10 @@ fn ms(n: u64) -> Duration {
 }
 
 pub struct Chip<B: Bus> {
+    // Drop power before releasing the bus lock; Chip::drop stops RF first.
+    _guard: Option<Box<dyn Any + Send>>,
     pub(crate) bus: B,
     identity: u8,
-    // Dropped after `bus`: releases the Cap power rail once the chip is closed.
-    _guard: Option<Box<dyn Any + Send>>,
 }
 
 impl<B: Bus> Drop for Chip<B> {
@@ -68,7 +72,7 @@ impl<B: Bus> Chip<B> {
         let identity = rx[1];
         if identity & IDENTITY_TYPE_MASK != IDENTITY_TYPE_SHIFTED {
             return Err(Error(format!(
-                "unexpected IC identity 0x{identity:02X} (expected type bits 0x28): is the Cap CC1101 installed and powered?"
+                "unexpected IC identity 0x{identity:02X} (expected type bits 0x28): is the selected NFC module connected and powered?"
             )));
         }
         Ok(Self { bus, identity, _guard: guard })
@@ -270,8 +274,9 @@ impl<B: Bus> Chip<B> {
         self.xfer(&[PREFIX_TEST_ACCESS, 0x04, 0x10]).map_err(|_| fail("test access"))?;
 
         // I/O: SPI, MISO pull-downs, VDD 3.3 V (as M5Unit-NFC does by default).
+        let io_configuration = self.bus.io_configuration2();
         let io_ok = self
-            .write_reg(REG_IO_CONFIGURATION2, MISO_PD1 | MISO_PD2 | IO_DRV_LVL | SUP_3V, false)
+            .write_reg(REG_IO_CONFIGURATION2, io_configuration, false)
             .and_then(|_| self.write_reg(REG_TX_DRIVER, 13 << 4, false))
             .and_then(|_| self.modify_reg(REG_IO_CONFIGURATION1, 0, 0x07, false));
         io_ok.map_err(|_| fail("io configuration"))?;

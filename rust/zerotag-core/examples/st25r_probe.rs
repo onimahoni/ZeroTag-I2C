@@ -20,6 +20,7 @@ fn main() {
     }
     if let Err(e) = chip.init_nfc_a() {
         eprintln!("init failed: {e}");
+        drop(chip);
         std::process::exit(2);
     }
     println!("NFC-A reader ready, polling for {seconds} s...");
@@ -47,10 +48,12 @@ fn main() {
                 if let Some(path) = a.get(2) {
                     let Some(image) = chip.dump_ntag215() else {
                         eprintln!("dump: READ failed");
+                        drop(chip);
                         std::process::exit(4)
                     };
                     if std::fs::write(path, image).is_err() {
                         eprintln!("dump: cannot write {path}");
+                        drop(chip);
                         std::process::exit(5);
                     }
                     println!("dumped {} bytes to {path}", image.len());
@@ -67,5 +70,6 @@ fn main() {
         std::thread::sleep(Duration::from_millis(100));
     }
     println!("no tag detected");
+    drop(chip);
     std::process::exit(3);
 }

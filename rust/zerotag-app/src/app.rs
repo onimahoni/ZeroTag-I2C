@@ -1582,7 +1582,7 @@ impl<H: Hardware> App<H> {
             },
             SettingsRow { title: t(Str::SettingsUpdate), detail: self.update_detail(), ..Default::default() },
             SettingsRow {
-                title: t(Str::SetupCap),
+                title: if std::env::var("ZEROTAG_TRANSPORT").as_deref() == Ok("i2c") { "Grove NFC (I2C)".into() } else { t(Str::SetupCap) },
                 detail: if self.cap_status.is_empty() { t(Str::SetupNotChecked) } else { clip_chars(&self.cap_status, 70) },
                 status: Some(if self.cap_ok { Status::Ok } else { Status::Error }),
                 ..Default::default()
@@ -1624,6 +1624,8 @@ impl<H: Hardware> App<H> {
 
 impl<H: Hardware> Drop for App<H> {
     fn drop(&mut self) {
+        self.stop_emulation(); // preserve writes on launcher SIGINT/SIGTERM as on Esc
+        self.hw.stop_scan();
         if let Some(job) = self.online_job.take() {
             job.cancel.store(true, Ordering::Relaxed);
             let _ = job.handle.join();
@@ -1753,7 +1755,8 @@ mod tests {
     fn env(spi: bool, with_keys: bool) -> Option<Env> {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let assets = std::env::var_os("ZEROTAG_TEST_ASSETS").map(PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
         let mut paths = Paths::for_home(&home, assets);
         paths.library_dir = home.join("amiibo");
         paths.keys = home.join(".zerotag/key_retail.bin");

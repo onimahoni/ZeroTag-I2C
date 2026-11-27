@@ -1,18 +1,36 @@
-# ZeroTag-I2C — Grove port in development
+# ZeroTag-I2C — CardputerZero Grove NFC port
 
-Fork of [sukoshi1507/zerotag](https://github.com/sukoshi1507/zerotag), based on the current Rust implementation.
+Fork of [sukoshi1507/zerotag](https://github.com/sukoshi1507/zerotag), using the current Rust implementation.
 
-**Status: preparation only. The Grove I²C transport is not implemented yet.**
-The application currently still expects the SPI-based Cap CC1101 NFC hardware.
-There is no tested Grove-compatible release or package from this fork yet.
+This development port adds the **M5Stack ST25R3916 Unit NFC on Grove I²C1**
+(`/dev/i2c-1`, address `0x50`). The separate `zerotag-i2c` package installs as
+**ZeroTag I2C** in APPLaunch and needs no NFC Cap or SPI overlay.
 
-The intended target is the M5Stack CardputerZero with the ST25R3916 Unit NFC
-connected to Grove I²C1 (`/dev/i2c-1`, address `0x50`). The port will first validate
-chip access and NTAG215 emulation timing on hardware, then integrate the UI.
-Grove must be isolated from the shared I²C bus before its 5 V supply is disabled.
+## Validation status
 
-Upstream documentation follows; its hardware validation claims apply to the
-original SPI Cap, not to this planned Grove port.
+- 108 unit/application/UI tests passed on a CardputerZero v5 (one pre-existing ignored test).
+- Real Grove module identity `0x2A` and NFC-A reader initialization verified.
+- A blank NTAG215 emulation session starts and finishes on the Grove module.
+- A real NTAG215 was identified and all 135 pages (540 bytes) were read and saved through the full GUI scan.
+- Three full GUI emulation start/exit tests passed, with keyboard access verified after each exit.
+- Console recognition over I²C still requires validation. Upstream's successful
+  SPI-Cap console tests do not establish I²C compatibility.
+
+The SPI backend remains available when `ZEROTAG_TRANSPORT` is unset. Set
+`ZEROTAG_TRANSPORT=i2c` to use Grove; the installed I²C launcher sets it automatically.
+The transport uses combined I²C reads, polls the chip's interrupt registers,
+and isolates Grove from the internal keyboard's shared bus before power-off.
+Do not run another NFC hardware application at the same time.
+
+Build: `packaging/build-i2c-deb.sh` with the AArch64 Rust target, an
+`aarch64-linux-gnu-gcc` linker and `dpkg-deb`. Use `--skip-build --stage-only`
+to stage an already-built binary for packaging on the device.
+
+Amiibo data and keys follow upstream's paths. Keys and user backups are never
+included in the package. Catalogue thumbnails are optional; this development
+package includes the catalogue metadata and app icon, without thumbnails.
+
+Upstream documentation follows; its hardware validation claims apply to SPI.
 
 ---
 

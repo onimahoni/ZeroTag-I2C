@@ -298,7 +298,9 @@ mod tests {
 
     #[test]
     fn bundled_catalogue_loads() {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/amiibo/amiibo_db.json");
+        let assets = std::env::var_os("ZEROTAG_TEST_ASSETS").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
+        let p = assets.join("amiibo/amiibo_db.json");
         let d = Database::load(p).unwrap();
         assert_eq!(d.entries().len(), 954);
         assert!(d.find(0x01010000, 0x000e0002).is_some());

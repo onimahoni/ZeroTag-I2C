@@ -10,10 +10,12 @@
 mod chip;
 mod emulation;
 mod hw;
+mod i2c;
 mod session;
 pub mod regs;
 
 pub use chip::{Bus, Chip, Error, Tag};
 pub use emulation::{handle_type2, EmulationOptions, EmulationStats, Reply};
 pub use session::{EmulationSession, LogFn, RotateUid, SessionResult};
-pub use hw::{open_cap, CapConfig, SpiBus};
+pub use hw::{open_cap, CapConfig, NfcBus, SpiBus};
+pub use i2c::{GrovePower, I2cBus};

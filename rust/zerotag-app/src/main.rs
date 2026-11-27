@@ -35,14 +35,25 @@ fn find_assets(args: &[String]) -> PathBuf {
     PathBuf::from("/usr/share/zerotag")
 }
 
+static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+extern "C" fn stop_signal(_: libc::c_int) {
+    STOP.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 fn main() {
+    // Leave the loop and drop hardware guards on launcher SIGINT/SIGTERM.
+    unsafe {
+        libc::signal(libc::SIGINT, stop_signal as *const () as libc::sighandler_t);
+        libc::signal(libc::SIGTERM, stop_signal as *const () as libc::sighandler_t);
+    }
     let args: Vec<String> = std::env::args().collect();
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into()));
     let paths = Paths::for_home(&home, find_assets(&args));
 
     // The user's settings, else the packaged defaults (/etc/zerotag.conf).
     let mut config = ApplicationConfig::default();
-    for file in [PathBuf::from("/etc/zerotag.conf"), paths.config.clone()] {
+    for file in [std::env::var_os("ZEROTAG_CONFIG").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/etc/zerotag.conf")), paths.config.clone()] {
         let _ = config.load_into(&file);
     }
 
@@ -92,7 +103,7 @@ fn main() {
     let mut last_stats = None;
     let scan_test = arg_value(&args, "--screen").as_deref() == Some("scan");
     let mut last_scan_line = String::new();
-    while !app.want_quit && (max_seconds == 0 || started.elapsed().as_secs() < max_seconds) {
+    while !app.want_quit && !STOP.load(std::sync::atomic::Ordering::Relaxed) && (max_seconds == 0 || started.elapsed().as_secs() < max_seconds) {
         let now = Instant::now();
         for kp in &mut keypads {
             for ev in kp.poll() {

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 use zerotag_core::cap_setup::{self, CapSetupResult};
-use zerotag_core::nfc::{open_cap, CapConfig, EmulationSession, RotateUid, SessionResult, SpiBus};
+use zerotag_core::nfc::{open_cap, CapConfig, EmulationSession, RotateUid, SessionResult, NfcBus};
 use zerotag_core::scan::{ScanSession, ScanSnapshot};
 
 pub type Image = [u8; 540];
@@ -48,13 +48,14 @@ pub trait Hardware {
 #[derive(Default)]
 pub struct RealHardware {
     cfg: CapConfig,
-    session: Option<EmulationSession<SpiBus>>,
+    session: Option<EmulationSession<NfcBus>>,
     scan: Option<ScanSession>,
 }
 
 impl Hardware for RealHardware {
     fn spi_available(&self) -> bool {
-        Path::new(&self.cfg.spi_device).exists()
+        // I2C needs no SPI-overlay/password setup. Opening reports missing buses.
+        self.cfg.grove_i2c || Path::new(&self.cfg.spi_device).exists()
     }
 
     fn probe(&mut self) -> Result<u8, String> {
@@ -103,7 +104,16 @@ impl Hardware for RealHardware {
     }
 
     fn run_cap_setup(&mut self, password: &mut String) -> CapSetupResult {
-        cap_setup::run_cap_setup(password)
+        if self.cfg.grove_i2c {
+            use zeroize::Zeroize;
+            password.zeroize();
+            match self.probe() {
+                Ok(rev) => CapSetupResult { status: cap_setup::Status::Ok, message: format!("Grove NFC ready (revision {rev})") },
+                Err(message) => CapSetupResult { status: cap_setup::Status::Failed, message },
+            }
+        } else {
+            cap_setup::run_cap_setup(password)
+        }
     }
 
     fn start_scan(&mut self) {

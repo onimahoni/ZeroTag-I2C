@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+export ZEROTAG_TRANSPORT=i2c
+export ZEROTAG_ASSETS=/usr/share/zerotag-i2c
+export ZEROTAG_CONFIG=/etc/zerotag-i2c.conf
+exec /usr/lib/zerotag-i2c/zerotag "$@"
